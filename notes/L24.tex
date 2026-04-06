@@ -1,0 +1,444 @@
+\documentclass[11pt]{article}
+\usepackage{mathpartir}
+\usepackage{pifont}
+\usepackage{multicol}
+\usepackage{listings}
+\usepackage{pgf}
+\usepackage{tikz}
+\usepackage{alltt}
+\usepackage{hyperref}
+\usepackage{url}
+\usepackage{amsmath}
+\usepackage{amssymb}
+\usepackage{dafny}
+\usepackage{fancyvrb}
+\usetikzlibrary{arrows,automata,shapes,positioning}
+\tikzstyle{block} = [rectangle, draw, fill=blue!20, 
+    text width=5em, text centered, rounded corners, minimum height=2em]
+\tikzstyle{bt} = [rectangle, draw, fill=blue!20, 
+    text width=1em, text centered, rounded corners, minimum height=2em]
+\newcommand{\xmark}{\ding{55}}
+
+\newtheorem{defn}{Definition}
+\newtheorem{crit}{Criterion}
+\newcommand{\true}{\mbox{\sf true}}
+\newcommand{\false}{\mbox{\sf false}}
+
+\newcommand*\circled[1]{\tikz[baseline=(char.base)]{
+            \node[shape=circle,draw,inner sep=2pt] (char) {#1};}}
+
+
+\newcommand{\handout}[5]{
+  \noindent
+  \begin{center}
+  \framebox{
+    \vbox{
+      \hbox to 5.78in { {\bf Software Testing, Quality Assurance and Maintenance } \hfill #2 }
+      \vspace{4mm}
+      \hbox to 5.78in { {\Large \hfill #5  \hfill} }
+      \vspace{2mm}
+      \hbox to 5.78in { {\em #3 \hfill #4} }
+    }
+  }
+  \end{center}
+  \vspace*{4mm}
+}
+
+\newcommand{\lecture}[4]{\handout{#1}{#2}{#3}{#4}{Lecture #1}}
+\topmargin 0pt
+\advance \topmargin by -\headheight
+\advance \topmargin by -\headsep
+\textheight 8.9in
+\oddsidemargin 0pt
+\evensidemargin \oddsidemargin
+\marginparwidth 0.5in
+\textwidth 6.5in
+
+\parindent 0in
+\parskip 1.5ex
+%\renewcommand{\baselinestretch}{1.25}
+
+\usepackage{enumitem}
+
+\newtheorem{prop}{Proposition}
+\newtheorem{lemma}{Lemma}
+\usepackage{ebproof}
+\newcommand{\qedsymbol}{\rule{1ex}{1ex}}
+\newcommand{\sem}[3]{\langle #1, #2 \rangle \Downarrow #3}
+
+\lstset{ %
+language=Java,
+basicstyle=\ttfamily,commentstyle=\scriptsize\itshape,showstringspaces=false,breaklines=true,numbers=left}
+
+%\usepackage{fontspec}
+%\setmonofont{Cousine}[Scale=MatchLowercase]
+
+\begin{document}
+
+\lecture{24 --- April 6, 2026}{Winter 2026}{Patrick Lam}{version 1}
+
+Last time, we talked about Dafny in particular as a tool for formal verification in industry.
+We are going to broaden our view today and talk about the use of sophisticated tools more generally.
+
+\section*{TestComp: automated test generation versus model checking}
+The first question is: how good are testing and model checking tools? How do they compare to each other?
+Since 2013, there has been an International Competition on Software Verification (SV-COMP) which compares different
+software verification tools. The SV-COMP authors then decided, in 2017, that it would be good to compare
+tools for automatic test-case generation (what they call ``testers'') against model checkers, and also
+established the International Competition on Software Testing (Test-Comp)~\cite{beyer17:_softw_verif}.
+
+The bottom-line result is that in 2017, the software model checkers performed better than the testers,
+but in 2024, the testers incorporated software model checking techniques and did better~\cite{beyer24:_six_years_later}.
+
+Let's provide more technical details. The next bit is all about the original 2017 experiment.
+They considered 6 testers and 4 software model checkers. We've seen one of the testers, {\sc AFL-Fuzz},
+and one of the software model checkers, {\sc Cbmc}. They ran each of the subjects on 5~693 (small, sequential) C programs.
+The testers were supposed to exhibit an input that would reach a special \texttt{\_\_VERIFIER\_error} function call,
+while model checkers were supposed to produce something analogous, called a ``violation witness'', which
+could then be transformed into a test harness and test inputs.
+
+They follow good practice and make everything available on the
+web at \url{https://www.sosy-lab.org/research/test-study/} and also on Zenodo, an archival site.
+
+Some of the caveats in their approach: (1) competition problems are extremely cut-and-dried, and there
+is no oracle problem here. A bug is just reachability of a clearly marked function. (2) They exclude
+partial verification approaches like unit testing. (3) They also include anything interactive; the tester
+has to be fully push-button.
+
+The testers they consider are based on symbolic execution, which we've seen; concolic execution, a more powerful
+version of symbolic execution; random fuzz testing (coverage-guided); and model checking. The paper contains
+a brief description of each of the tools, but I'll omit that here.
+
+There are variations in the 4 model checkers that appear here. A key difference is how they handle loops, but
+that's beyond the scope of this lecture too.
+
+A tester can find the bug, in which case it returns verdict {\sc false}; or not, in which case it reeturns
+{\sc unknown} (since the tester is not designed to say that the bug is unreachable). Each program under
+test takes inputs in the form of return values from special calls to functions like \texttt{nondet\_int()}
+and \texttt{nondet\_short()}.
+
+In terms of the results: out of the 5~693 verification tasks, 1~490 have one known bug, and 4~203 have no bugs.
+In 2017, all of the model checkers found more bugs than the best tester; the best tester ``closely follows
+the weakest model checker'' (which is {\sc CBMC}). Furthermore, testers often time out, while model checkers
+``use only a fraction of their available CPU time''.
+
+In terms of numbers, the best tester found 826 bugs; the worst model checker found 830; and the best tester found 949
+bugs. Some tester found 887 bugs, while some model checker found 1~092 bugs, and some tool found 1~176 bugs
+(out of the 1~490 bugs in all).
+
+False alarms are highly undesirable, and the non-buggy programs only raised 3 bugs with the testers,
+which was due to imprecise floating-point model specification in the benchmark set.
+The worst model checker for false alarms reported 6.
+
+The result in 2017 was that model checkers could indeed find bugs, and did so more effectively than
+software model checkers. They wrote: ``model checking is mature enough to be used in practice''.
+They proposed to ``leverage the strengths of different techniques to construct even better tools
+by combination''.
+
+\paragraph{Six years later.} From the new abstract: ``(1) Almost all test generators that participate
+in Test-Comp use hybrid approaches that include formal methods, and (2) while the considered model checkers
+are still highly competitive, they are now outperformed by the bug-finding capabilities of the considered
+test generators.''
+
+A minor change is that test generators are also asked to generate tests that achieve branch coverage.
+They also point out that there is nothing wrong with a test generator using all of its allotted time---that
+is its goal.
+
+The number of subjects is now 13 test generators and 31 software model checkers.
+
+This time, there are 1~173 bugs, and the two best testers found 964 and 939 bugs; the best
+model checker finds 667 bugs. The best testers use a combination of bounded model checking
+and fuzzing.
+
+Furthermore, combining tools doesn't help much anymore: the tools already do that.
+
+Another observation is that 6 of the testers perform better when told to find the error call
+versus generating tests for branch coverage.
+
+%https://www.sosy-lab.org/research/pub/2017-HVC.Software_Verification_Testing_vs_Model_Checking.pdf
+%https://www.sosy-lab.org/research/pub/2024-STTT.Six_Years_Later_Testing_vs_Model_Checking.pdf
+
+%\section*{Partial Evidence}
+%https://dl.acm.org/doi/epdf/10.1145/1882362.1882382
+
+\section*{CBMC Interview}
+CBMC won the Rance Cleaveland Test of Time Tool Award in 2005,
+and there is an interview with some of its authors: \url{https://etaps.org/blog/040-totta-2025/}.
+I'll pull out some interesting points from the interview.
+
+\paragraph{Origins in Hardware.} It turns out that hardware verification is much easier than
+software verification. CBMC was introduced in 2003/2004 and the original papers mention hardware
+prominently. Software is more difficult because the verification task for software is much
+bigger. For hardware you just verify a circuit (e.g. an ALU) once and for all; for software,
+you include the logic for + every time you have an execution of the +. But, in the early 2000s,
+SAT solvers got good.
+
+\paragraph{Unit Proofs and CI/CD.} We've seen unit proofs, akin to unit tests.
+But because of symbolic execution, unit proofs show a result that
+applies to every input (for symbolic inputs) and every execution path
+up to the loop bound. So, whatever the unit proof establishes is
+fairly certain to be true. This goes beyond unit tests, which verify
+one input and one path.
+
+CI/CD has the additional benefit that the unit proof is re-proved
+every time the code changes; if the property does not hold, CBMC
+produces a counterexample.
+
+A caveat from me is that the unit proof actually has to prove the appropriate thing.
+It's not a silver bullet, but it certainly is a useful tool.
+
+\paragraph{Java is hard.} Two of the authors founded a company, Diffblue, which commercialized
+the CBMC technology. They tried to extend it to Java, but Java programs are bigger.
+They have library dependencies and other complications. Fuzzing was a useful adjunct in that case,
+as well as LLMs for test generation.
+
+\paragraph{LLMs.} The authors said that LLMs do a lot of things, including
+coming up with plausible guesses, but CBMC was useful as the final backstop, because it
+mathematically verifies statements.
+
+\section*{Mike Dodds: $N$ things I learned trying to do formal methods in industry}
+If I was on a formal methods group chat, this would definitely have gone out on it.
+I did talk about it with some of my colleagues though. In class I plan to go through his
+slides, but here we'll have just a brief summary of the main points.
+
+\begin{itemize}[noitemsep]
+\item Slides: \url{https://mikedodds.org/files/talks/2024-10-09-n-things-I-learned.pdf}
+\item Talk: \url{https://www.youtube.com/watch?v=gfvvowAc130}
+\end{itemize}
+
+Mike Dodds is a former academic who works for Galois, a contract research shop. In this context,
+he is describing his experience selling formal verification techniques to clients, in a talk at a
+workshop ``Big Specification'' in late 2024.
+
+First: when do projects happen? The claim here is ``engineering teams are somewhat rational (under incentives)''
+and if the benefits (security/reliability/economic value) outweigh the costs (time/money/people/resources),
+then the formal verification project (that he is selling) will go ahead.
+
+Furthermore: ``many potential formal methods projects live in [the] region'' of ``projects [that] don't make sense'':
+``the project is \emph{possible}, but doesn't `pencil out' in terms of benefit''.
+
+He then shares some hot takes; quoting from the slides:
+\begin{itemize}[noitemsep]
+\item Project[s] have to deliver value early
+\item Correctness often doesn't matter
+\item Specifications don't exist
+\item It's hard to define \& explain success
+\item Do cheap things first
+\end{itemize}
+
+\paragraph{Delivering value early.} Per his telling, it's all about costs versus benefits;
+a bad cost/benefit curve is where you get almost no benefit until the end. For instance,
+if you have to set up initial definitions, prove lemmas, and then prove the main theorem.
+Before you prove the main theorem, it's high cost/low benefit. Once you do prove the theorem,
+then it is high benefit, but very late and expensive. The graph looks like the upper-left quadrant of $y=x^{-1}$.
+
+\begin{quote}
+  ---  A proof sounds great! What value would I get in $x$ months, for $\$y$ dollars?
+
+  --- Er, how about $4x$ months and $\$8y$ dollars? \ldots hello?
+\end{quote}
+where $x$ months is at the ``no benefit'' stage of the curve.
+
+More ideally, a cost/benefit curve where you can get linearly increasing benefit given linearly increasing
+cost works better ($y=x$); project 1 shows benefit and the client is keen to do project 2, which is bigger
+and has even more benefit.
+
+Sadly, he lists a bunch of reasons that FM tools often don't work like this. The up-front
+costs include:
+\begin{itemize}[noitemsep]
+\item writing specifications;
+\item building proofs;
+\item understanding the domain;
+\item training engineers;
+\item tool building (sometimes);
+\item \ldots
+\end{itemize}
+
+On the other hand, the usual write-test-debug schema (as we've seen in the first few weeks of this course)
+has a different curve, more like $y=\sqrt{x}$: ``low early cost to improve correctness'' but ``it's difficult
+or impossible to achieve higher levels of correctness,'' with the claim ``Ah-ha! Formal methods wins!'' at the
+end of the curve.
+
+\paragraph{Correctness often doesn't matter.}
+His reported experience is that correctness, in the formal methods sense (i.e. ``meets specifications'')
+doesn't matter to clients, even for high assurance systems, because the software is already good enough, and has
+adequate mitigations; there isn't a benefit to `fewer bugs'/`more security'.
+
+Many other things matter more, e.g. being able to ship features or
+security fixes more rapidly, or even paying down technical debt. It's
+especially bad if a correctness technology makes the things that
+matter more costly.
+
+One key point is that the client may not win or lose sales on reliability/security considerations.
+
+On the other hand, an executive is likely to be highly aware of the cost of regulatory compliance testing,
+and would love to make it 10\% cheaper. Compliance testing is required, expensive, and manual.
+
+He also mentions that of all types of bugs, security bugs are the most
+important ones: they can be escalated by an adversary into a
+catastrophic failure. Threat models are important---for instance, for
+a cryptographic primitive, memory safety violations might be the kind
+of threat one is most worried about.
+
+\paragraph{Specifications don't exist.}
+Personally, I worry about this quite a bit. We have the implicit oracles of ``programs must not
+do bad things'', but how can we move beyond that? We've seen formal specifications, which
+should be:
+\begin{itemize}[noitemsep]
+\item mathematically clean;
+\item stable over time;
+\item agreed by the users of the system;
+\item easy to reason about.
+\end{itemize}
+These exist sometimes, e.g. for cryptographic algorithms, operating systems/hypervisors, compilers/programming
+languages, and hardware. But those are unusual. The claim is that ``most systems are \emph{very un-formalizable}.''
+
+For instance, Dodds provides the example of PDF, which has many advantages: many parsers, a vigorous standards body,
+and a large body of examples. Even so, it does not have agreement between existing parsers, specifications
+matching observed behaviour, or a clear definition of a `bad/insecure document'.
+
+That is---who can say if a given PDF is good or bad? Note that in the SV-COMP and TestComp examples,
+the answer was well-defined. Not here.
+
+``We'' (presumably Galois) created a formal specification for PDF in their format definition language.
+But it doesn't coincide with what is accepted by real parsers; and it doesn't characterize bugs.
+It's not a reference implementation as those are usually understood. He writes that it's unclear
+how to get to a more rigorous and accepted specification.
+
+More typically, there are all sorts of places that specifications are expressed.
+The ones he lists are all informal, including (``v common'') Powerpoint decks, ranging
+to scribbled notes on coffee-shop napkins. These do not meet the properties of formal specifications seen above.
+
+He goes on to relay an example conversation:
+\begin{quote}
+  --- Do you have a specification for [your system?]
+
+  --- Yes, here's a 2-slide powerpoint deck; and/or: Yes, here's a 7000 page requirements document written in semi-structured prose.
+\end{quote}
+
+and even better/worse:
+\begin{quote}
+  --- We found that your system does $X$ but your specification says (or implies) $Y$.
+
+  --- Oh, huh, yeah that doesn't matter.
+\end{quote}
+
+The challenges that Dodds outlines are (in opposition to Hillel Wayne's points below) that asking
+engineers to write specifications is difficult.
+\begin{itemize}[noitemsep]
+\item Concrete: it's hard to learn a new specification language;
+\item Deeper (1): precise specification is itself a very difficult skill to learn;
+\item Deeper (2): specification requires a more comprehensive understanding of the system than engineers typically need / have
+\end{itemize}
+
+He also talks about specifying the environment, which is challenging because it needs specifications for common libraries, as well as modelling the world, when it's a cyber-physical system.
+
+\paragraph{It's hard to define \& explain success.}
+We saw proofs of methods in Dafny. These are pretty simple and yet we saw how it was possible to get them wrong
+in the case of the \texttt{bubbleSort} method.
+
+In Dodds's example, the result comes in the form of ``a 600-line Lean theorem or whatever,'' which
+clients probably can't read. The problems are:
+\begin{itemize}[noitemsep]
+\item How does the client know they're getting something they want?
+\item How do we explain our results?
+\item How do we know when we're done?
+\end{itemize}
+In particular, it's not quite honest to say that a proof means that ``there are NO BUGS IN YOUR SYSTEM'',
+especially since it's quite possible that a bug shows up 3 months later which is technically not covered.
+The actual result is, at best, specified in a ``long prose document'' complete with some number of caveats.
+There is an example: \url{https://github.com/awslabs/aws-lc-verification}.
+
+But it's ``expensive, may still result in misunderstanding, and is hard [...] to explain to management''.
+Plus, caveats get dropped as the news goes up the chain.
+
+\paragraph{Do cheap things first.}
+We have seen almost all of these things! In order of increasing effort but also increasing confidence:
+\begin{itemize}[noitemsep]
+\item Code review/Documentation
+\item Testing
+\item CI/CD
+\item Fuzzing/property based testing
+\item Modelling/Model Checking
+\item Symbolic Testing
+\item Program proof/Correct by Construction
+\end{itemize}
+And he circles the first three things and notes ``many \emph{many} systems don't do these things''.
+
+He points out that cheap predictable $>$ expensive risky projects.
+Project 1, write more tests, is much cheaper than project 2, do a formal method,
+though the benefit is also less. But it makes sense to prioritize project 1.
+
+Strategy 1 (``gold plating''): ``Formal methods should be applied \emph{after} conventional techniques.''
+He says that it makes sense, describes a lot of formal methods projects right now, and limits the number
+of projects that make sense.
+
+Strategy 2 (``YOLO''): ``Formal methods \emph{can replace} conventional techniques''. He says that
+this sounds great, but is mostly not true right now. It has worked in some domains, e.g.
+Tiros/Zelkova @ AWS.
+
+\paragraph{Looking ahead.} He is speaking to an audience of formal methods fans. To get more
+adoption, one can improve the cost/benefit ratio by (1) being cheaper; or (2) being moer beneficial.
+His final take: ``I think moving along this axis may be the easier of the two''; but, being cheaper
+is also needed for more projects to be viable.
+
+
+\section*{Counterpoint: Hillel Wayne}
+Hillel Wayne, on the other hand, makes a career out of training people\footnote{\url{https://www.hillelwayne.com/consulting/}} to do
+software modeling, e.g. in TLA+ or Alloy. (One could teach SE463 this way, though
+we don't). That is, produce (partial) formal specifications.
+If you do the thing he sells, you produce models that aren't even linked
+to the code. But, as I've said before: if you create a model of the system, and
+if you catch a bug in the model, then the bug also likely applies to the system.
+
+Here's his main blurb:
+\begin{quote}
+If you’re building complex, expensive systems, my workshops on software modeling can help you save hundreds of thousands in saved developer time and maintenance work. With my training you’ll learn how to
+
+\begin{itemize}[noitemsep]
+\item    Catch complex bugs that would take weeks or months to fix, and fix them before you start writing code.
+\item    Build complicated systems quickly and with confidence.
+\item    Better understand, document, and modify existing legacy systems.
+\end{itemize}
+\end{quote}
+
+Furthermore:
+\begin{quote}
+  My prior clients include Netflix, Cigna, NASA, HCA, Ramp, and CrowdStrike.
+\end{quote}
+He also has a number of blurbs, including:
+\begin{quote}
+\textbf{Cockroach Labs}: Cockroach labs modeled one of their critical performance optimizations. Their model found a complex bug that would have taken over ten hours to debug. More importantly, it gave them confidence that their fix actually worked, saving a lot of time on review and later testing.
+\end{quote}
+
+\section*{Synthesis}
+We've seen two different perspectives: the Mike Dodds/Galois
+``correctness often doesn't matter'' (and other points); and the
+Hillel Wayne ``let's model your systems'' approaches. They do both
+sell formal methods to industry, but their approaches diverge almost
+completely.
+
+My take on this is as follows. Hillel Wayne takes the SE463
+(``Specifications and Requirements'') approach; Galois takes the SE465
+(``Software Testing \& Quality Assurance'') approach. In today's
+world, both of these approaches are tool-supported. The SE463-like
+approach uses TLA+ and Alloy, while the SE465-like approach uses tools
+like Lean.
+
+I think that Hillel Wayne's approach works because it's not trying to
+be something that it is not. He is upfront about not working at code level.
+The specifics of the implementation are abstracted away. Rather, the tools
+analyze the higher-level design. Also, he's invested in teaching people
+how to use the tools, rather than doing the design himself.
+
+On the other hand, the Galois approach gets bogged down in the grungy
+implementation details. These are important, especially when it comes
+to security issues. But they are way more expensive.
+
+I don't know that I would say that there's a clear winner in terms of benefits.
+The two approaches are tackling fundamentally different problems.
+
+\bibliographystyle{alpha}
+\bibliography{L24}
+
+\end{document}
