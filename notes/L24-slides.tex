@@ -1,0 +1,481 @@
+\documentclass{beamer}
+
+\usetheme{Boadilla}
+
+\usepackage{times}
+\usefonttheme{structurebold}
+\usepackage{listings}
+\usepackage{listings-rust}
+
+\usepackage{pgf}
+\usepackage{tikz}
+\usepackage{alltt}
+\usepackage[normalem]{ulem}
+\usetikzlibrary{arrows,automata,shapes,positioning}
+\usepackage{amsmath,amssymb}
+\usepackage{rotating}
+\usepackage{ulem}
+\usepackage{pythonhighlight}
+\usepackage{amssymb}
+\usepackage{pifont}
+\newcommand{\xmark}{\ding{55}}
+\usepackage{dafny}
+
+
+\usetikzlibrary{arrows,automata,shapes}
+\tikzstyle{block} = [rectangle, draw, fill=blue!20, 
+    text width=5em, text centered, rounded corners, minimum height=2em]
+\tikzstyle{bt} = [rectangle, draw, fill=blue!20, 
+    text width=4em, text centered, rounded corners, minimum height=2em]
+
+\lstset{ %
+language=Rust}
+
+%\setbeamercovered{dynamic}
+\setbeamertemplate{footline}[page number]{}
+\setbeamertemplate{navigation symbols}{}
+\usefonttheme{structurebold}
+
+\title{Software Testing, Quality Assurance \& Maintenance---Lecture 24}
+\author{Patrick Lam\\University of Waterloo}
+\date{April 6, 2026}
+
+\colorlet{redshaded}{red!25!bg}
+\colorlet{shaded}{black!25!bg}
+\colorlet{shadedshaded}{black!10!bg}
+\colorlet{blackshaded}{black!40!bg}
+
+\colorlet{darkred}{red!80!black}
+\colorlet{darkblue}{blue!80!black}
+\colorlet{darkgreen}{green!80!black}
+
+\newcommand{\rot}[1]{\rotatebox{90}{\mbox{#1}}}
+\newcommand{\gray}[1]{\mbox{#1}}
+
+\newenvironment{changemargin}[1]{% 
+  \begin{list}{}{% 
+    \setlength{\topsep}{0pt}% 
+    \setlength{\leftmargin}{#1}% 
+    \setlength{\rightmargin}{1em}
+    \setlength{\listparindent}{\parindent}% 
+    \setlength{\itemindent}{\parindent}% 
+    \setlength{\parsep}{\parskip}% 
+  }% 
+  \item[]}{\end{list}}
+
+\newcommand{\brac}[1]{\texttt{\textless #1\textgreater}}
+
+
+\begin{document}
+\begin{frame}
+  \titlepage
+\end{frame}
+
+\part{TestComp: automated test generation vs model checking}
+\begin{frame}
+  \partpage
+\end{frame}
+
+
+\begin{frame}
+  \frametitle{Comparing satsumas to grapefruit}
+  \begin{changemargin}{2cm}
+    {    \Large
+      Automated test generation (satsumas): produce inputs that trigger bugs.\\[1em]
+      Model checking (grapefruit): show that bugs are unreachable, or provide a witness otherwise.
+}
+  \end{changemargin}
+\end{frame}
+
+\begin{frame}
+  \frametitle{SV-COMP and Test-Comp}
+  \begin{changemargin}{2cm}
+    {    \Large
+      Since 2013: International Competition on Software Verification (SV-COMP)\\[1em]
+      ~\\
+      In 2017: compare tools for automatic test-case generation (``testers'') --- International Competition on Software Testing (Test-Comp)
+}
+  \end{changemargin}
+\end{frame}
+
+
+\begin{frame}
+  \frametitle{Test-Comp Result}
+  \begin{changemargin}{1cm}
+    {    \large
+      2017: \\
+      \qquad Worst software model checkers $>$ best tester\\[1em]
+      2024: \\
+      \qquad Testers (w/model checking) $>$ model checkers
+}
+  \end{changemargin}
+\end{frame}
+
+\begin{frame}
+  \frametitle{Details from 2017}
+  \begin{changemargin}{1cm}
+    {    \Large
+      6 testers, 4 software model checkers.\\[1em]
+      We've seen tester {\sc AFL-Fuzz} and software model checker {\sc Cbmc}.\\[2em]
+      5~693 small, sequential C programs\\[1em]
+      Goal: find input that executes \texttt{\_\_VERIFIER\_error()}.
+}
+  \end{changemargin}
+\end{frame}
+
+
+\begin{frame}
+  \frametitle{Caveats}
+  \begin{changemargin}{1cm}
+    \large
+    Competition problems extremely cut-and-dried; no oracle needed.\\
+    \qquad bug = reachability of error function\\[1em]
+    Exclude partial verification approaches like unit testing.\\[1em]
+    Exclude anything interactive; tester must be fully push-button.
+  \end{changemargin}
+\end{frame}
+
+\begin{frame}
+  \frametitle{Competitors}
+    \Large
+    \begin{changemargin}{1cm}
+      Testers based on:
+    \begin{itemize}
+    \item symbolic execution
+    \item concolic execution
+    \item random fuzz testing (coverage-guided)
+    \item model checking
+    \end{itemize}~\\[1em]
+    Model checkers: handle loops differently.
+  \end{changemargin}
+\end{frame}
+
+\begin{frame}
+  \frametitle{Inputs and verdicts}
+    \Large
+    \begin{changemargin}{1cm}
+      Testing tasks take inputs as return values from functions like \texttt{nondet\_int()}.\\[1em]
+      Tester may return verdict {\sc false} if it finds the bug (along with the input); or {\sc unknown} otherwise.\\[1em]
+      Verdict {\sc true} would mean bug is unreachable.
+  \end{changemargin}
+\end{frame}
+
+\begin{frame}
+  \frametitle{Testing Tasks}
+    \Large
+    \begin{changemargin}{1cm}
+      Out of 5~693 tasks:\\
+      \qquad 1~490 have one known bug;\\
+      \qquad 4~203 have 0 bugs.
+    \end{changemargin}
+\end{frame}
+
+
+\begin{frame}
+  \frametitle{Results: 2017}
+    \Large
+    \begin{changemargin}{1cm}
+      In 2017, all model checkers found more bugs than best tester.\\[1em]
+      Best tester ``closely follows weakest model checker'' (CBMC).\\[1em]
+      Model checkers ``use only a fraction of their available CPU time.''
+    \end{changemargin}
+\end{frame}
+
+\begin{frame}
+  \frametitle{How many bugs?}
+    \large
+    \begin{changemargin}{1cm}
+      Best tester: 826 bugs\\
+      Worst model checker: 830 bugs \\
+      Best model checker: 949 bugs \\[1em]
+
+      Found by at least one tester: 887 bugs\\
+      Found by at least one model checker: 1~092 bugs \\
+      Found by at least one tool: 1~176 bugs \\[1em]
+
+      Total \# of bugs: 1~490
+        
+    \end{changemargin}
+
+\end{frame}
+
+\begin{frame}
+  \frametitle{False alarms}
+    \Large
+    \begin{changemargin}{1cm}
+      Really bad; but only 3 false alarms raised by testers, due to imprecise floating-point model specification in the benchmark set.\\[1em]
+      Worst model checker: 6 false alarms.
+    \end{changemargin}
+\end{frame}
+
+\begin{frame}
+  \frametitle{Overall 2017 result: model checkers better}
+  \Large
+  \begin{changemargin}{1cm}
+    Yes, model checkers could find bugs, and more effectively than testers.\\[1em]
+
+    ``Model checking is mature enough to be used in practice''.\\[1em]
+
+    Proposal: ``leverage the strengths of different techniques to construct even better tools by combination.''
+  \end{changemargin}
+\end{frame}
+
+\begin{frame}
+  \frametitle{Six Years Later}
+  \Large
+  \begin{changemargin}{0.5cm}
+    Follow-up paper in 2024. \\[1em]
+    New abstract says:
+    \begin{quote}
+      (1) Almost all test generators that participate
+in Test-Comp use hybrid approaches that include formal methods, and (2) while the considered model checkers
+are still highly competitive, they are now outperformed by the bug-finding capabilities of the considered
+test generators.
+    \end{quote}
+  \end{changemargin}
+\end{frame}
+
+\begin{frame}
+  \frametitle{Minor changes}
+  \Large
+  \begin{changemargin}{1cm}
+    Test generators also asked to achieve branch coverage.\\[1em]
+    Test generator using all its time is OK---that's the goal.\\[1em]
+    Now 13 test generators, 31 software model checkers; community effort.
+  \end{changemargin}
+\end{frame}
+
+\begin{frame}
+  \frametitle{Results: 2024}
+  \Large
+  \begin{changemargin}{1cm}
+    Now: 1~173 bugs.\\[1em]
+    Two best testers: 964/939 bugs\\
+    Best model checker: 667 bugs.\\[1em]
+    Best testers use combination of bounded model checking \& fuzzing.
+  \end{changemargin}
+\end{frame}
+
+\begin{frame}
+  \frametitle{Other observations}
+  \Large
+  \begin{changemargin}{1cm}
+    Combining tools no longer helps; tools already do that.\\[1em]
+    6 testers do better at task in ``find the error call'' mode versus generating tests for branch coverage.
+  \end{changemargin}
+\end{frame}
+
+\part{CBMC Interview}
+\begin{frame}
+  \partpage
+\end{frame}
+
+\begin{frame}
+  \frametitle{An Interview with 3 CBMC Authors}
+  \Large
+  \begin{changemargin}{1cm}
+    CBMC won the 2025 Rance Cleaveland Test of Time Tool Award.\\[1em]
+
+    Some points from an interview with authors Daniel Kroening, Peter Schrammel and Michael Tautschnig.
+  \end{changemargin}
+    \begin{center}
+      \url{https://etaps.org/blog/040-totta-2025/}
+    \end{center}
+\end{frame}
+
+\begin{frame}
+  \frametitle{Origin story: hardware verification}
+  \Large
+  \begin{changemargin}{1cm}
+    Hardware verification is much easier than software verification.\\[1em]
+    In 2003/2004, original papers mention hardware prominently.\\[1em]
+    Software is harder because verification task is much bigger.\\[1em]
+    HW: verify an ALU once; SW: encode $a + b$ every time through the loop.\\[1em]
+    But, in early 2000s, SAT solvers got good.
+  \end{changemargin}
+\end{frame}
+
+\begin{frame}
+  \frametitle{Unit Proofs and CI/CD}
+  \Large
+  \begin{changemargin}{1cm}
+    We've seen unit proofs, akin to unit tests.\\[1em]
+    Symbolic execution implies that unit proofs much more general:\\
+    \qquad applies to every input \& every execution path (up to bound).\\
+    Unit test only verify one input and one path.\\[1em]
+    CI/CD: unit proof re-proved every time code changes, or get counterexample.\\[1em]
+    Caveat: unit proof actually has to prove the right thing.
+  \end{changemargin}
+\end{frame}
+
+\begin{frame}
+  \frametitle{Unit Proofs and CI/CD}
+  \Large
+  \begin{changemargin}{1cm}
+    We've seen unit proofs, akin to unit tests.\\[1em]
+    Symbolic execution implies that unit proofs much more general:\\
+    \qquad applies to every input \& every execution path (up to bound).\\
+    Unit test only verify one input and one path.\\[1em]
+    CI/CD: unit proof re-proved every time code changes, or get counterexample.\\[1em]
+    Caveat: unit proof actually has to prove the right thing.
+  \end{changemargin}
+\end{frame}
+
+\begin{frame}
+  \frametitle{Diffblue}
+  \Large
+  \begin{changemargin}{1cm}
+    Two authors founded company Diffblue to commercialize CBMC.\\[1em]
+    Worked to extend to Java, \\
+    \qquad but Java programs are bigger, have library dependencies, and other complications.\\[1em]
+    Fuzzing was useful for Java, as well as LLMs for test generation.
+  \end{changemargin}
+\end{frame}
+
+\begin{frame}
+  \frametitle{LLMs}
+  \Large
+  \begin{changemargin}{1cm}
+    Per the authors: LLMs do a lot of things, including coming up with plausible guesses.\\[1em]
+    CBMC useful as the final backstop. \\
+    It mathematically verifies statements.
+  \end{changemargin}
+\end{frame}
+
+\part{Mike Dodds: $N$ things I learned trying to do formal methods in industry}
+\begin{frame}
+  \partpage
+\end{frame}
+
+\begin{frame}
+  \begin{center}
+    \url{https://mikedodds.org/files/talks/2024-10-09-n-things-I-learned.pdf}
+  \end{center}
+\end{frame}
+
+\part{Counterpoint: Hillel Wayne \& specifications}
+\begin{frame}
+  \partpage
+\end{frame}
+
+\begin{frame}
+  \frametitle{Hillel Wayne's business model}
+  \Large
+  \begin{changemargin}{1cm}
+    {\normalsize \url{https://www.hillelwayne.com/consulting/}}
+
+    Pay him to teach you how to do software modeling (TLA+, Alloy).\\
+    \qquad i.e. produce (partial) formal specifications.\\
+    \qquad note: not linked to code.\\[1em]
+    But: a design flaw found in the model likely carries through to the implementation.
+  \end{changemargin}
+\end{frame}
+
+\begin{frame}[fragile]
+  \frametitle{Blurb}
+  \large
+\begin{quote}
+If you're building complex, expensive systems, my workshops on software modeling can help you save hundreds of thousands in saved developer time and maintenance work. With my training you'll learn how to
+
+\begin{itemize}
+\item    Catch complex bugs that would take weeks or months to fix, and fix them before you start writing code.
+\item    Build complicated systems quickly and with confidence.
+\item    Better understand, document, and modify existing legacy systems.
+\end{itemize}
+  My prior clients include Netflix, Cigna, NASA, HCA, Ramp, and CrowdStrike.
+\end{quote}
+\end{frame}
+
+\begin{frame}[fragile]
+  \frametitle{Example client}
+  \large
+\begin{quote}
+\textbf{Cockroach Labs}: Cockroach labs modeled one of their critical performance optimizations. Their model found a complex bug that would have taken over ten hours to debug. More importantly, it gave them confidence that their fix actually worked, saving a lot of time on review and later testing.
+\end{quote}
+\end{frame}
+
+\part{Synthesis: \\ Hillel Wayne \& Mike Dodds}
+\begin{frame}
+  \partpage
+\end{frame}
+
+\begin{frame}
+  \frametitle{A gap?}
+  \large
+  \begin{changemargin}{1cm}
+    Mike Dodds/Galois: ``correctness often doesn't matter''\\
+    Hillel Wayne: ``let's model your systems''.\\[1em]
+    Both do formal methods for industry, but the approaches diverge.\\[1em]
+    Are they both right?
+  \end{changemargin}
+\end{frame}
+
+\begin{frame}
+  \frametitle{My take}
+  \large
+  \begin{changemargin}{1cm}
+    Mike Dodds/Galois: SE465 (``Software Testing \& Quality Assurance'')\\
+    Hillel Wayne: SE463 (``Specifications and Requirements'')\\[1em]
+    Both approaches are tool-supported: \\
+    \qquad SE463-like = TLA+/Alloy\\
+    \qquad SE465-like = Lean
+  \end{changemargin}
+\end{frame}
+
+\begin{frame}
+  \frametitle{Why SE463-like works}
+  \large
+  \begin{changemargin}{1cm}
+    Not trying to be something that it's not\\
+    Upfront about not working at code level.\\
+    Specifics of the implementation are abstracted away, \\
+    and tools analyze higher-level design.\\[1em]
+    Hillel Wayne is invested in teaching people how to use tools.
+  \end{changemargin}
+\end{frame}
+
+\begin{frame}
+  \frametitle{Why SE465-like works}
+  \large
+  \begin{changemargin}{1cm}
+    Galois approach bogged down in grungy
+    implementation details. \\[1em]
+    Way more expensive. \\
+    But details are important, \\
+    \qquad especially when it comes
+    to security issues.\\[1em]
+    Approach finds code-level errors that may not be
+    in the design (e.g. buffer overruns).
+  \end{changemargin}
+\end{frame}
+
+  \newcommand{\shrug}[1][]{%
+\begin{tikzpicture}[baseline,x=0.8\ht\strutbox,y=0.8\ht\strutbox,line width=0.125ex,#1]
+\def\arm{(-2.5,0.95) to (-2,0.95) (-1.9,1) to (-1.5,0) (-1.35,0) to (-0.8,0)};
+\draw \arm;
+\draw[xscale=-1] \arm;
+\def\headpart{(0.6,0) arc[start angle=-40, end angle=40,x radius=0.6,y radius=0.8]};
+\draw \headpart;
+\draw[xscale=-1] \headpart;
+\def\eye{(-0.075,0.15) .. controls (0.02,0) .. (0.075,-0.15)};
+\draw[shift={(-0.3,0.8)}] \eye;
+\draw[shift={(0,0.85)}] \eye;
+% draw mouth
+\draw (-0.1,0.2) to [out=15,in=-100] (0.4,0.95); 
+  \end{tikzpicture}}
+
+\begin{frame}
+  \frametitle{Is there a winner?}
+
+\begin{center}
+{\Huge
+  \shrug
+}
+~\\[1em]
+\Large The two approaches are tackling fundamentally different problems.
+\end{center}
+
+\end{frame}
+
+
+\end{document}

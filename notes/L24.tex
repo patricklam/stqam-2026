@@ -102,7 +102,7 @@ web at \url{https://www.sosy-lab.org/research/test-study/} and also on Zenodo, a
 
 Some of the caveats in their approach: (1) competition problems are extremely cut-and-dried, and there
 is no oracle problem here. A bug is just reachability of a clearly marked function. (2) They exclude
-partial verification approaches like unit testing. (3) They also include anything interactive; the tester
+partial verification approaches like unit testing. (3) They also exclude anything interactive; the tester
 has to be fully push-button.
 
 The testers they consider are based on symbolic execution, which we've seen; concolic execution, a more powerful
@@ -117,13 +117,15 @@ A tester can find the bug, in which case it returns verdict {\sc false}; or not,
 test takes inputs in the form of return values from special calls to functions like \texttt{nondet\_int()}
 and \texttt{nondet\_short()}.
 
-In terms of the results: out of the 5~693 verification tasks, 1~490 have one known bug, and 4~203 have no bugs.
+Out of the 5~693 testing tasks, 1~490 have one known bug, and 4~203 have no bugs.
+
 In 2017, all of the model checkers found more bugs than the best tester; the best tester ``closely follows
 the weakest model checker'' (which is {\sc CBMC}). Furthermore, testers often time out, while model checkers
 ``use only a fraction of their available CPU time''.
 
-In terms of numbers, the best tester found 826 bugs; the worst model checker found 830; and the best tester found 949
-bugs. Some tester found 887 bugs, while some model checker found 1~092 bugs, and some tool found 1~176 bugs
+In terms of numbers, the best tester found 826 bugs; the worst model checker found 830; and the best model checker found 949
+bugs. 887 bugs were found by at least one tester, while 1~092 bugs were found by at least one model checker.
+At least one tool was able to find 1~176 bugs
 (out of the 1~490 bugs in all).
 
 False alarms are highly undesirable, and the non-buggy programs only raised 3 bugs with the testers,
@@ -131,7 +133,7 @@ which was due to imprecise floating-point model specification in the benchmark s
 The worst model checker for false alarms reported 6.
 
 The result in 2017 was that model checkers could indeed find bugs, and did so more effectively than
-software model checkers. They wrote: ``model checking is mature enough to be used in practice''.
+testers. They wrote: ``model checking is mature enough to be used in practice''.
 They proposed to ``leverage the strengths of different techniques to construct even better tools
 by combination''.
 
@@ -144,7 +146,7 @@ A minor change is that test generators are also asked to generate tests that ach
 They also point out that there is nothing wrong with a test generator using all of its allotted time---that
 is its goal.
 
-The number of subjects is now 13 test generators and 31 software model checkers.
+The number of subjects is now 13 test generators and 31 software model checkers; these are community efforts.
 
 This time, there are 1~173 bugs, and the two best testers found 964 and 939 bugs; the best
 model checker finds 667 bugs. The best testers use a combination of bounded model checking
@@ -162,8 +164,8 @@ versus generating tests for branch coverage.
 %https://dl.acm.org/doi/epdf/10.1145/1882362.1882382
 
 \section*{CBMC Interview}
-CBMC won the Rance Cleaveland Test of Time Tool Award in 2005,
-and there is an interview with some of its authors: \url{https://etaps.org/blog/040-totta-2025/}.
+CBMC won the Rance Cleaveland Test of Time Tool Award in 2025,
+and there is an interview with some of its authors (Daniel Kroening, Peter Schrammel and Michael Tautschnig): \url{https://etaps.org/blog/040-totta-2025/}.
 I'll pull out some interesting points from the interview.
 
 \paragraph{Origins in Hardware.} It turns out that hardware verification is much easier than
@@ -432,8 +434,10 @@ analyze the higher-level design. Also, he's invested in teaching people
 how to use the tools, rather than doing the design himself.
 
 On the other hand, the Galois approach gets bogged down in the grungy
-implementation details. These are important, especially when it comes
-to security issues. But they are way more expensive.
+implementation details. This is way more expensive. But details are important, especially when it comes
+to security issues, and this approach finds code-level errors that may not be
+in the design (e.g. buffer overruns).
+
 
 I don't know that I would say that there's a clear winner in terms of benefits.
 The two approaches are tackling fundamentally different problems.
