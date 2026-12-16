@@ -3,7 +3,7 @@ class CharacterCounterClass:
         self.fd = None
 
     def open_file(self):
-        self.fd = open('a1q1b/lorem-ipsum.txt')
+        self.fd = open('a1q2b/lorem-ipsum.txt')
 
     def close_file(self):
         self.fd.close()
